@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../data/local_store.dart';
 import '../data/repository.dart';
+import '../models/account.dart';
 import '../models/club.dart';
 import '../models/collectif.dart';
 import '../models/event.dart';
@@ -186,6 +187,17 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> signOut() async {
+    _clearLocalState();
+    notifyListeners();
+    try {
+      await _repo.signOut();
+    } catch (e) {
+      lastError = 'Déconnexion incomplète : $e';
+      notifyListeners();
+    }
+  }
+
+  void _clearLocalState() {
     user = null;
     events = [];
     collectifs = [];
@@ -200,14 +212,96 @@ class AppState extends ChangeNotifier {
     _colApplied.clear();
     _voteApplied.clear();
     alerts.clear();
-    await _saveAlerts();
-    notifyListeners();
+    unawaited(_saveAlerts());
+  }
+
+  // ── Compte ───────────────────────────────────────────────────
+  // Chaque méthode renvoie `null` si tout s'est bien passé, sinon un message
+  // à montrer tel quel.
+
+  /// Profil anonyme → compte rattaché à un email (étape 1 : envoi du code).
+  Future<String?> requestEmailLink(String email) async {
+    if (!looksLikeEmail(email)) return 'Cet email ne semble pas valide.';
     try {
-      await _repo.signOut();
+      await _repo.requestEmailLink(email);
+      return null;
     } catch (e) {
-      lastError = 'Déconnexion incomplète : $e';
-      notifyListeners();
+      return friendlyAuthError(e);
     }
+  }
+
+  Future<String?> confirmEmailLink(String email, String code) async {
+    final clean = normalizeCode(code);
+    if (clean == null) return 'Le code fait 6 chiffres.';
+    try {
+      user = await _repo.confirmEmailLink(email, clean);
+      notifyListeners();
+      return null;
+    } catch (e) {
+      return friendlyAuthError(e);
+    }
+  }
+
+  /// Retrouver son compte sur un autre téléphone (étape 1 : envoi du code).
+  Future<String?> requestLoginCode(String email) async {
+    if (!looksLikeEmail(email)) return 'Cet email ne semble pas valide.';
+    try {
+      await _repo.requestLoginCode(email);
+      return null;
+    } catch (e) {
+      return friendlyAuthError(e);
+    }
+  }
+
+  Future<String?> confirmLogin(String email, String code) async {
+    final clean = normalizeCode(code);
+    if (clean == null) return 'Le code fait 6 chiffres.';
+    try {
+      user = await _repo.confirmLogin(email, clean);
+      await _refresh();
+      lastError = null;
+      notifyListeners();
+      return null;
+    } catch (e) {
+      return friendlyAuthError(e);
+    }
+  }
+
+  Future<String?> saveProfile({required String name, String? username, String? city}) async {
+    if (user == null) return 'Aucun profil ouvert.';
+    final cleanName = name.trim();
+    if (cleanName.isEmpty) return 'Il faut au moins un prénom.';
+    if (cleanName.length > 40) return 'Le prénom fait 40 caractères au plus.';
+    final rawUser = username?.trim() ?? '';
+    final cleanUser = rawUser.isEmpty ? null : normalizeUsername(rawUser);
+    if (cleanUser != null && !validUsername(cleanUser)) {
+      return 'Le pseudo fait 3 à 20 caractères : lettres minuscules, chiffres, point ou tiret bas.';
+    }
+    final cleanCity = (city?.trim().isEmpty ?? true) ? null : city!.trim();
+    if (cleanCity != null && cleanCity.length > 60) return 'La ville fait 60 caractères au plus.';
+    try {
+      await _repo.updateProfile(name: cleanName, username: cleanUser, city: cleanCity);
+      user!
+        ..name = cleanName
+        ..username = cleanUser
+        ..city = cleanCity;
+      notifyListeners();
+      return null;
+    } catch (e) {
+      return friendlyAuthError(e);
+    }
+  }
+
+  /// Supprime le compte et ses données, puis revient à l'écran d'accueil.
+  Future<String?> deleteAccount() async {
+    try {
+      await _repo.deleteAccount();
+    } catch (e) {
+      return friendlyAuthError(e);
+    }
+    _clearLocalState();
+    notifyListeners();
+    return null;
   }
 
   // ── Events ───────────────────────────────────────────────────

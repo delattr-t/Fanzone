@@ -43,6 +43,22 @@ abstract class FanZoneRepository {
   Future<void> updateName(String name);
   Future<void> signOut();
 
+  /// Profil anonyme → compte : envoie un code à [email] pour le rattacher.
+  Future<void> requestEmailLink(String email);
+
+  /// Valide le code reçu ; le profil garde ses collectifs, chants et matchs.
+  Future<UserProfile> confirmEmailLink(String email, String code);
+
+  /// Nouveau téléphone : envoie un code de connexion à un compte existant.
+  Future<void> requestLoginCode(String email);
+  Future<UserProfile> confirmLogin(String email, String code);
+
+  /// Pseudo et ville ; lève une erreur si le pseudo est déjà pris.
+  Future<void> updateProfile({required String name, String? username, String? city});
+
+  /// Efface le compte et toutes ses données personnelles (exigé par les stores).
+  Future<void> deleteAccount();
+
   Future<DataSnapshot> load();
 
   Future<void> setEventJoined(int eventId, bool joined);

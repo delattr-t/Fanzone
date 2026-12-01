@@ -86,6 +86,50 @@ class LocalRepository extends FanZoneRepository {
     await _save();
   }
 
+  String? _pendingEmail;
+
+  /// Mode local (démo, tests) : pas d'envoi d'email, tout code à 6 chiffres est accepté.
+  @override
+  Future<void> requestEmailLink(String email) async {
+    await _ensureLoaded();
+    _pendingEmail = email.trim();
+  }
+
+  @override
+  Future<UserProfile> confirmEmailLink(String email, String code) async {
+    if (_user == null || _pendingEmail != email.trim()) throw StateError('invalid otp');
+    _user!.email = _pendingEmail;
+    _pendingEmail = null;
+    await _save();
+    return _user!;
+  }
+
+  @override
+  Future<void> requestLoginCode(String email) async {
+    await _ensureLoaded();
+    if (_user?.email != email.trim()) throw StateError('user not found');
+  }
+
+  @override
+  Future<UserProfile> confirmLogin(String email, String code) async {
+    await _ensureLoaded();
+    if (_user?.email != email.trim()) throw StateError('user not found');
+    return _user!;
+  }
+
+  @override
+  Future<void> updateProfile({required String name, String? username, String? city}) async {
+    if (_user == null) return;
+    _user!
+      ..name = name
+      ..username = username
+      ..city = city;
+    await _save();
+  }
+
+  @override
+  Future<void> deleteAccount() => signOut();
+
   @override
   Future<void> signOut() async {
     _user = null;

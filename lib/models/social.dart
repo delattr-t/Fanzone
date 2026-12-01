@@ -4,18 +4,40 @@ class UserProfile {
   final String id;
   String name;
   final DateTime createdAt;
+  String? email;
+  String? username;
+  String? city;
 
-  UserProfile({required this.id, required this.name, required this.createdAt});
+  UserProfile({
+    required this.id,
+    required this.name,
+    required this.createdAt,
+    this.email,
+    this.username,
+    this.city,
+  });
 
   String get initial => name.trim().isEmpty ? 'F' : name.trim()[0].toUpperCase();
 
-  Map<String, dynamic> toJson() =>
-      {'id': id, 'name': name, 'createdAt': createdAt.toIso8601String()};
+  /// Sans email, le profil n'existe que sur ce téléphone.
+  bool get isSecured => email != null && email!.isNotEmpty;
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'createdAt': createdAt.toIso8601String(),
+        if (email != null) 'email': email,
+        if (username != null) 'username': username,
+        if (city != null) 'city': city,
+      };
 
   factory UserProfile.fromJson(Map<String, dynamic> j) => UserProfile(
         id: j['id'] as String,
         name: j['name'] as String? ?? 'Fan',
         createdAt: DateTime.tryParse(j['createdAt'] as String? ?? '') ?? DateTime.now(),
+        email: j['email'] as String?,
+        username: j['username'] as String?,
+        city: j['city'] as String?,
       );
 }
 

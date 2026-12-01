@@ -22,11 +22,14 @@ class SupabaseRepository extends FanZoneRepository {
   Future<UserProfile?> currentUser() async {
     final u = _db.auth.currentUser;
     if (u == null) return null;
-    final row = await _db.from('profiles').select('name, created_at').eq('id', u.id).maybeSingle();
+    final row = await _db.from('profiles').select('name, created_at, username, city').eq('id', u.id).maybeSingle();
     return UserProfile(
       id: u.id,
       name: (row?['name'] as String?) ?? 'Fan',
       createdAt: DateTime.tryParse(row?['created_at'] as String? ?? '') ?? DateTime.now(),
+      email: u.isAnonymous ? null : u.email,
+      username: row?['username'] as String?,
+      city: row?['city'] as String?,
     );
   }
 
@@ -49,6 +52,52 @@ class SupabaseRepository extends FanZoneRepository {
 
   @override
   Future<void> signOut() => _db.auth.signOut();
+
+  // L'email ajouté à un profil anonyme garde le même identifiant : rien n'est perdu.
+  @override
+  Future<void> requestEmailLink(String email) async {
+    await _db.auth.updateUser(UserAttributes(email: email.trim()));
+  }
+
+  @override
+  Future<UserProfile> confirmEmailLink(String email, String code) async {
+    await _db.auth.verifyOTP(email: email.trim(), token: code, type: OtpType.emailChange);
+    return (await currentUser())!;
+  }
+
+  @override
+  Future<void> requestLoginCode(String email) async {
+    await _db.auth.signInWithOtp(email: email.trim(), shouldCreateUser: false);
+  }
+
+  @override
+  Future<UserProfile> confirmLogin(String email, String code) async {
+    await _db.auth.verifyOTP(email: email.trim(), token: code, type: OtpType.email);
+    return (await currentUser())!;
+  }
+
+  @override
+  Future<void> updateProfile({required String name, String? username, String? city}) async {
+    final uid = _uid;
+    if (uid == null) return;
+    await _db.from('profiles').upsert({
+      'id': uid,
+      'name': name,
+      'username': username,
+      'city': city,
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    });
+  }
+
+  @override
+  Future<void> deleteAccount() async {
+    await _db.rpc('delete_my_account');
+    try {
+      await _db.auth.signOut();
+    } catch (_) {
+      // Le compte n'existe plus côté serveur : la session locale est déjà invalide.
+    }
+  }
 
   // ── Chargement ───────────────────────────────────────────────
 

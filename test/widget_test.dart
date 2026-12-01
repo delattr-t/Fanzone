@@ -1,5 +1,6 @@
 import 'package:fanzone/data/local_repository.dart';
 import 'package:fanzone/data/local_store.dart';
+import 'package:fanzone/models/account.dart';
 import 'package:fanzone/models/event.dart';
 import 'package:fanzone/screens/create_event_screen.dart';
 import 'package:fanzone/state/app_state.dart';
@@ -109,5 +110,44 @@ void main() {
     expect(shareUrl(ev, service: ''), matchLink(ev));
     expect(shareUrl(ev, service: 'https://fz.example'), 'https://fz.example/m/${ev.id}');
     expect(shareUrl(ev, service: 'https://fz.example/'), 'https://fz.example/m/${ev.id}');
+  });
+
+  test('règles du compte : pseudo, email, code, messages d\'erreur', () {
+    expect(validUsername('thibaut.menil'), isTrue);
+    expect(validUsername('@Thibaut_93'), isTrue);
+    expect(validUsername('th'), isFalse);
+    expect(validUsername('thibaut ménil'), isFalse);
+    expect(looksLikeEmail('thibaut@exemple.fr'), isTrue);
+    expect(looksLikeEmail('thibaut@exemple'), isFalse);
+    expect(normalizeCode('123 456'), '123456');
+    expect(normalizeCode('12345'), isNull);
+    expect(friendlyAuthError(Exception('Email address not authorized')), contains('bêta'));
+    expect(friendlyAuthError(Exception('Token has expired or is invalid')), contains('Code incorrect'));
+    expect(friendlyAuthError(Exception('duplicate key value violates unique constraint "profiles_username_key"')),
+        'Ce pseudo est déjà pris.');
+  });
+
+  test('sécuriser son compte, modifier son profil, puis tout supprimer', () async {
+    final store = _MemoryStore();
+    final state = _state(store);
+    await state.load();
+    await state.signIn('Thibaut');
+    expect(state.user!.isSecured, isFalse);
+
+    expect(await state.requestEmailLink('pas-un-email'), isNotNull);
+    expect(await state.requestEmailLink('thibaut@exemple.fr'), isNull);
+    expect(await state.confirmEmailLink('thibaut@exemple.fr', '12'), isNotNull);
+    expect(await state.confirmEmailLink('thibaut@exemple.fr', '123456'), isNull);
+    expect(state.user!.isSecured, isTrue);
+
+    expect(await state.saveProfile(name: 'Thibaut', username: 'Th'), isNotNull);
+    expect(await state.saveProfile(name: 'Thibaut', username: '@Thibaut.Menil', city: 'Montreuil'), isNull);
+    expect(state.user!.username, 'thibaut.menil');
+
+    final ev = state.events.first;
+    await state.toggleJoinEvent(ev.id);
+    expect(await state.deleteAccount(), isNull);
+    expect(state.user, isNull);
+    expect(state.joinedEventIds, isEmpty);
   });
 }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../models/event.dart';
 import '../theme/app_theme.dart';
+import 'account_screen.dart';
 import '../widgets/scarf.dart';
 import '../widgets/sticker.dart';
 import '../models/collectif.dart';
@@ -147,61 +148,11 @@ class ProfileScreen extends StatelessWidget {
               ),
             ),
 
-          // ── DÉCONNEXION ───────────────────────────────────────
+          // ── COMPTE ────────────────────────────────────────────
+          const SliverToBoxAdapter(child: AccountCard()),
           const SliverToBoxAdapter(child: _TypographyChooser()),
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 28, 16, 0),
-              child: GestureDetector(
-                onTap: () => _confirmSignOut(context),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  decoration: BoxDecoration(
-                    color: FanZoneColors.surface,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: FanZoneColors.border, width: 1.5),
-                  ),
-                  child: Center(
-                    child: Text('Changer de profil / tout effacer', style: fz(fontSize: 13, fontWeight: FontWeight.w600, color: FanZoneColors.textSecondary)),
-                  ),
-                ),
-              ),
-            ),
-          ),
 
           const SliverToBoxAdapter(child: SizedBox(height: 32)),
-        ],
-      ),
-    );
-  }
-
-  void _confirmSignOut(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: FanZoneColors.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: const BorderSide(color: FanZoneColors.wallDeep, width: 1.5),
-        ),
-        title: Text('Repartir de zéro?', style: fzDisplay(fontSize: 21)),
-        content: Text(
-          'Tes events, collectifs, rôles et messages seront effacés de ce téléphone.',
-          style: fz(fontWeight: FontWeight.w500, fontSize: 13, color: FanZoneColors.textSecondary),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text('Annuler', style: fz(fontWeight: FontWeight.w600, color: FanZoneColors.textSecondary)),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: FanZoneColors.error),
-            onPressed: () {
-              Navigator.pop(ctx);
-              AppScope.read(context).signOut();
-            },
-            child: const Text('Effacer'),
-          ),
         ],
       ),
     );
