@@ -44,6 +44,7 @@ flutter test
 - 🎊 **Collectifs** : chat des membres, chants (proposer, voter, podium), rôles dans la tribune
 - 🔔 **Alertes** : nouveaux events, rappel la veille
 - 👤 **Profil** : mes events, mes collectifs et rôles, mes clubs
+- 🔐 **Compte** sans mot de passe : un email et un code à 6 chiffres pour sécuriser son profil et le retrouver sur un autre téléphone ; pseudo, ville, suppression du compte
 
 ## 📁 Structure
 

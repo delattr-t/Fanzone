@@ -48,10 +48,12 @@ lib/
 │   ├── event.dart                   # FanZoneEvent (+ after, matériel sonore, collectifs) + démo
 │   ├── club.dart                    # Club + sampleClubs
 │   ├── collectif.dart               # Collectif, CollectifRole, roleCatalog + démo
-│   ├── social.dart                  # UserProfile, ChatMessage, Chant, FanAlert + démo
+│   ├── social.dart                  # UserProfile (+ email, pseudo, ville), ChatMessage, Chant, FanAlert + démo
+│   ├── account.dart                 # Règles du compte : pseudo, email, code, messages d'erreur lisibles
 │   └── sound_gear.dart              # Catalogue matériel sonore + note selon type de lieu
 ├── screens/
-│   ├── login_screen.dart            # Prénom → profil local
+│   ├── login_screen.dart            # Prénom → profil anonyme, ou « J'ai déjà un compte »
+│   ├── account_screen.dart          # EmailCodeScreen (sécuriser / retrouver par code email), EditProfileScreen, AccountCard, suppression
 │   ├── home_screen.dart             # Accueil : hero + cloche alertes, recherche, filtres, clubs, FAB créer
 │   ├── map_screen.dart              # Carte OSM + pins + géoloc
 │   ├── agenda_screen.dart           # Calendrier mensuel + liste
@@ -65,7 +67,7 @@ lib/
 │   ├── roles_view.dart              # Choix d'un rôle (1 par membre, capacité par rôle)
 │   ├── alerts_screen.dart           # Centre d'alertes in-app
 │   ├── story_screen.dart            # « Ta story » : aperçu + export PNG 1080x1920 (share_plus, téléchargement sur ordinateur)
-│   └── profile_screen.dart          # Profil, mes events/collectifs/clubs, reset
+│   └── profile_screen.dart          # Profil, mes events/collectifs/clubs, carte « Ton compte »
 ├── widgets/
 │   ├── event_card.dart              # Card event, JoinPill, CrowdDots
 │   ├── share_sheet.dart             # Panneau « Ramène tes potes » (WhatsApp, Story, Facebook, SMS, X, copier, autres applis) + liens (shareUrl, matchLink, matchIdFromUri)
@@ -73,7 +75,7 @@ lib/
 │   ├── scarf.dart                   # Scarf : l'écharpe tricotée (geste signature)
 │   └── sticker.dart                 # StickerBlock/Label/Button/Pill/Field, EmptyHint, showFanToast
 └── theme/app_theme.dart             # FanZoneColors + AppTheme
-test/widget_test.dart                # 7 tests unitaires (AppState via LocalRepository, liens de partage, type de lieu)
+test/widget_test.dart                # 9 tests unitaires (AppState via LocalRepository, liens de partage, type de lieu, comptes)
 web/                                 # index.html (écran de chargement, balises Open Graph), manifest, icônes, og.png
 tool/branding/                       # scarf.py + icon.py : génèrent l'icône (deux écharpes croisées) en Python
 share/                               # Service Vercel d'aperçu : /m/<id> (balises Open Graph + redirection) et /og/<id>.png (image générée)
@@ -113,7 +115,7 @@ l'écharpe tricotée aux couleurs du club ; c'est le geste signature de l'app.
 
 ---
 
-## État de l'app (v1.1)
+## État de l'app (v1.8)
 
 ### Navigation — 5 onglets (IndexedStack)
 🏠 Accueil · 🗺️ Carte · 📅 Agenda · 🎊 Collectifs · 👤 Profil
@@ -136,10 +138,18 @@ l'écharpe tricotée aux couleurs du club ; c'est le geste signature de l'app.
   `club_follows`, `messages` (`channel` = `event:<id>` / `col:<id>`), `chants`, `chant_votes`.
 - RLS : lecture publique des référentiels et compteurs ; chacun n'écrit que ses lignes (`auth.uid()`) ;
   messages réservés aux membres du salon (`can_access_channel`). Realtime activé sur `messages`, `chants`, `chant_votes`.
-- Auth : **connexion anonyme** (`signInAnonymously`) + profil (`profiles.name`). Il faut que
+- Auth : **connexion anonyme** (`signInAnonymously`) + profil (`profiles.name`, `username`, `city`). Il faut que
   « Anonymous sign-ins » soit activé dans le dashboard (Authentication → Sign In / Providers).
+- Comptes (v1.8) : sans mot de passe, par code à 6 chiffres reçu par email.
+  Sécuriser le profil anonyme : `updateUser(email)` puis `verifyOTP(type: emailChange)` (même `auth.uid()`, rien n'est perdu).
+  Retrouver son compte sur un autre téléphone : `signInWithOtp(shouldCreateUser: false)` puis `verifyOTP(type: email)`.
+  Les modèles d'email « Magic Link » et « Change Email Address » doivent contenir `{{ .Token }}`.
+  Suppression : RPC `delete_my_account()` (security definer) qui efface les lignes de l'utilisateur puis `auth.users` ;
+  les matchs publiés restent, `created_by` passe à null. Exigée dans l'app par l'App Store et Google Play.
+  Le SMTP par défaut de Supabase n'envoie qu'aux membres de l'équipe du projet : SMTP perso (Brevo/Resend) avant les testeurs.
 - Seed : 6 clubs, 5 collectifs, 6 events (dates relatives via `current_date + n`), chants, messages.
-- Migrations appliquées : `fanzone_schema`, `fanzone_seed`, `fanzone_harden_function`.
+- Migrations appliquées : `fanzone_schema`, `fanzone_seed`, `fanzone_harden_function`, `fanzone_accounts`
+  (pseudo unique insensible à la casse `^[a-z0-9_.]{3,20}$`, ville, avatar_url, `delete_my_account`).
 
 ### Fonctionnalités
 - Events : liste/recherche/filtres (sport, gratuit), carte, agenda, fiche complète
@@ -157,7 +167,8 @@ l'écharpe tricotée aux couleurs du club ; c'est le geste signature de l'app.
   les balises Open Graph et une image générée par `@vercel/og`, puis redirige vers l'app. Supabase ne peut pas
   servir ces pages : ses fonctions réécrivent le HTML en texte brut sans domaine personnalisé.
 - Alertes in-app : nouvel event publié, club suivi, rappel J-1/jour J des events rejoints. Badge sur la cloche.
-- Profil : prénom éditable, stats, mes events / collectifs (avec rôle) / clubs, reset complet.
+- Profil : stats, mes events / collectifs (avec rôle) / clubs ; carte « Ton compte » : sécuriser avec un email,
+  modifier prénom / pseudo / ville, se déconnecter, supprimer le compte (ou « Tout effacer » si anonyme).
 
 ---
 
@@ -183,6 +194,8 @@ Correctifs connus : se placer dans le bon dossier avant `flutter pub get` ; `flu
 - `f10fdc5` écran Profil
 - `5d34a7c` intégration Firebase (non finalisée, retirée ensuite)
 - `0cc1bfa` CLAUDE.md
+- **v1.8 (2 déc. 2026)** — comptes : sécuriser son profil par email (code à 6 chiffres, sans mot de passe),
+  le retrouver sur un autre téléphone, pseudo et ville, suppression du compte dans l'app ; 9 tests.
 - **v1.7 (26 nov. 2026)** — partage vers les réseaux : story Instagram générée par l'app (1080x1920), Facebook, X,
   menu natif du téléphone ; service d'aperçu par match en ligne (https://fanzone-share.vercel.app/m/<id>).
 - **v1.6 (26 nov. 2026)** — partage d'un match (WhatsApp, SMS, copie) avec lien direct `#/match/<id>`
@@ -216,7 +229,9 @@ Correctifs connus : se placer dans le bon dossier avant `flutter pub get` ; `flu
 - [x] Supabase branché (v1.2)
 - [ ] Activer « Anonymous sign-ins » dans le dashboard Supabase (manuel, une fois)
 - [ ] Contrainte DB sur la capacité des rôles (aujourd'hui vérifiée côté client)
-- [ ] Vrai compte (email/Google) lié au compte anonyme pour retrouver son profil sur un autre téléphone
+- [x] Compte par email lié au compte anonyme (v1.8)
+- [ ] Modèles d'email Supabase avec `{{ .Token }}` + SMTP perso (Brevo/Resend) + domaine
+- [ ] Connexion Google et Apple (identifiants OAuth, compte Apple Developer, « Allow manual linking »)
 - [ ] Notifications push (remplace les alertes in-app), modération/signalement (exigé par les stores)
 - [ ] Le plan gratuit met le projet en pause après 7 jours sans requête → passer en Pro avant publication
 

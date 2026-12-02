@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../models/event.dart';
 import '../theme/app_theme.dart';
+import 'account_screen.dart';
 import '../widgets/scarf.dart';
 import '../widgets/sticker.dart';
 import '../models/collectif.dart';
@@ -147,27 +148,9 @@ class ProfileScreen extends StatelessWidget {
               ),
             ),
 
-          // ── DÉCONNEXION ───────────────────────────────────────
+          // ── COMPTE ────────────────────────────────────────────
+          const SliverToBoxAdapter(child: AccountCard()),
           const SliverToBoxAdapter(child: _TypographyChooser()),
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 28, 16, 0),
-              child: GestureDetector(
-                onTap: () => _confirmSignOut(context),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  decoration: BoxDecoration(
-                    color: FanZoneColors.surface,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: FanZoneColors.border, width: 1.5),
-                  ),
-                  child: Center(
-                    child: Text('Changer de profil / tout effacer', style: fz(fontSize: 13, fontWeight: FontWeight.w600, color: FanZoneColors.textSecondary)),
-                  ),
-                ),
-              ),
-            ),
-          ),
 
           const SliverToBoxAdapter(child: SizedBox(height: 32)),
         ],
@@ -175,89 +158,8 @@ class ProfileScreen extends StatelessWidget {
     );
   }
 
-  void _confirmSignOut(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: FanZoneColors.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: const BorderSide(color: FanZoneColors.wallDeep, width: 1.5),
-        ),
-        title: Text('Repartir de zéro?', style: fzDisplay(fontSize: 21)),
-        content: Text(
-          'Tes events, collectifs, rôles et messages seront effacés de ce téléphone.',
-          style: fz(fontWeight: FontWeight.w500, fontSize: 13, color: FanZoneColors.textSecondary),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text('Annuler', style: fz(fontWeight: FontWeight.w600, color: FanZoneColors.textSecondary)),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: FanZoneColors.error),
-            onPressed: () {
-              Navigator.pop(ctx);
-              AppScope.read(context).signOut();
-            },
-            child: const Text('Effacer'),
-          ),
-        ],
-      ),
-    );
-  }
-
   void _editName(BuildContext context) {
-    final controller = TextEditingController(text: userName);
-    showDialog(
-      context: context,
-      builder: (_) => AlertDialog(
-        backgroundColor: FanZoneColors.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: const BorderSide(color: FanZoneColors.wallDeep, width: 1.5),
-        ),
-        title: Text(
-          'Ton prénom',
-          style: fzDisplay(fontSize: 21),
-        ),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          textCapitalization: TextCapitalization.words,
-          style: fz(fontWeight: FontWeight.w600,
-            fontSize: 16),
-          decoration: InputDecoration(
-            hintText: 'Ton prénom…',
-            hintStyle: fz(color: FanZoneColors.textLight),
-            filled: true,
-            fillColor: FanZoneColors.cream,
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
-              borderSide: const BorderSide(color: FanZoneColors.dark, width: 2),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
-              borderSide: const BorderSide(color: FanZoneColors.primary, width: 1.5),
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text('Annuler', style: fz(fontWeight: FontWeight.w600, color: FanZoneColors.textSecondary)),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              final name = controller.text.trim();
-              if (name.isNotEmpty) onNameChanged(name);
-              Navigator.pop(context);
-            },
-            child: const Text('Valider'),
-          ),
-        ],
-      ),
-    );
+    Navigator.push(context, MaterialPageRoute(builder: (_) => const EditProfileScreen()));
   }
 }
 

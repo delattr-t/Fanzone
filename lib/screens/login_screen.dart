@@ -4,6 +4,7 @@ import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/scarf.dart';
 import '../widgets/sticker.dart';
+import 'account_screen.dart';
 
 /// Écran d'entrée : un prénom suffit. Soir de match : fond brun nuit, trois
 /// écharpes qui se déroulent.
@@ -108,8 +109,21 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                       const SizedBox(height: 14),
                       Text(
-                        'Pas de mot de passe, pas d\'e-mail. Ton prénom suffit pour commencer.',
-                        style: fz(fontSize: 13, color: FanZoneColors.cream.withValues(alpha: 0.6)),
+                        'Pas de mot de passe : ton prénom suffit pour commencer. Tu pourras ajouter ton email ensuite pour garder ton profil.',
+                        style: fz(fontSize: 13, color: FanZoneColors.cream.withValues(alpha: 0.6), height: 1.4),
+                      ),
+                      const SizedBox(height: 18),
+                      Center(
+                        child: TextButton(
+                          onPressed: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(builder: (_) => const EmailCodeScreen(flow: EmailFlow.login)),
+                          ),
+                          child: Text(
+                            'J\'ai déjà un compte',
+                            style: fz(fontSize: 15, fontWeight: FontWeight.w700, color: FanZoneColors.hiVis),
+                          ),
+                        ),
                       ),
                     ],
                   ),
