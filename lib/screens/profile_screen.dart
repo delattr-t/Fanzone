@@ -159,56 +159,7 @@ class ProfileScreen extends StatelessWidget {
   }
 
   void _editName(BuildContext context) {
-    final controller = TextEditingController(text: userName);
-    showDialog(
-      context: context,
-      builder: (_) => AlertDialog(
-        backgroundColor: FanZoneColors.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: const BorderSide(color: FanZoneColors.wallDeep, width: 1.5),
-        ),
-        title: Text(
-          'Ton prénom',
-          style: fzDisplay(fontSize: 21),
-        ),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          textCapitalization: TextCapitalization.words,
-          style: fz(fontWeight: FontWeight.w600,
-            fontSize: 16),
-          decoration: InputDecoration(
-            hintText: 'Ton prénom…',
-            hintStyle: fz(color: FanZoneColors.textLight),
-            filled: true,
-            fillColor: FanZoneColors.cream,
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
-              borderSide: const BorderSide(color: FanZoneColors.dark, width: 2),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
-              borderSide: const BorderSide(color: FanZoneColors.primary, width: 1.5),
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text('Annuler', style: fz(fontWeight: FontWeight.w600, color: FanZoneColors.textSecondary)),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              final name = controller.text.trim();
-              if (name.isNotEmpty) onNameChanged(name);
-              Navigator.pop(context);
-            },
-            child: const Text('Valider'),
-          ),
-        ],
-      ),
-    );
+    Navigator.push(context, MaterialPageRoute(builder: (_) => const EditProfileScreen()));
   }
 }
 
