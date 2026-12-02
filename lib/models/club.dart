@@ -101,7 +101,8 @@ Map<String, String> cleanClubLinks(Map<String, String> raw) {
     var v = (raw[l.key] ?? '').trim();
     if (v.isEmpty) continue;
     if (!v.startsWith('http://') && !v.startsWith('https://')) v = 'https://$v';
-    if (Uri.tryParse(v)?.host.isNotEmpty != true) continue;
+    final host = Uri.tryParse(v)?.host ?? '';
+    if (v.contains(' ') || !host.contains('.')) continue;
     out[l.key] = v;
   }
   return out;
