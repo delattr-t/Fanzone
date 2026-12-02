@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../models/club.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/event_card.dart';
 import '../widgets/scarf.dart';
+import '../widgets/share_sheet.dart';
 import '../widgets/sticker.dart';
+import 'club_admin_screen.dart';
 import 'collectif_detail_screen.dart';
 import 'event_detail_screen.dart';
 
@@ -120,10 +123,15 @@ class _FollowButton extends StatelessWidget {
   }
 }
 
-/// Fiche club : description, suivre, events à venir, collectifs du club.
+/// Page de club : écharpe, annonce, présentation, réseaux, matchs, collectifs.
 class ClubDetailScreen extends StatelessWidget {
   final String clubId;
   const ClubDetailScreen({super.key, required this.clubId});
+
+  Future<void> _openLink(BuildContext context, String url) async {
+    final ok = await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+    if (!ok && context.mounted) showFanToast(context, 'Impossible d\'ouvrir ce lien.');
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -131,13 +139,24 @@ class ClubDetailScreen extends StatelessWidget {
     final club = state.clubById(clubId);
     if (club == null) return const Scaffold(body: Center(child: Text('Club introuvable')));
     final following = state.isFollowing(club.id);
+    final manages = state.managesClub(club.id);
+    final pending = state.hasPendingClaim(club.id);
     final events = state.eventsForClub(club.id).where((e) => !e.isPast).toList();
-    final cols = state.collectifs.where((c) => c.clubId == club.id).toList();
+    final cols = state.collectifs.where((c) => c.clubId == club.id).toList()
+      ..sort((a, b) => (b.id == club.officialCollectifId ? 1 : 0) - (a.id == club.officialCollectifId ? 1 : 0));
+    final fans = state.followersOf(club);
 
     return Scaffold(
       backgroundColor: FanZoneColors.background,
       appBar: AppBar(
         title: Text(club.name),
+        actions: [
+          IconButton(
+            tooltip: 'Partager le club',
+            icon: const Icon(Icons.ios_share_rounded),
+            onPressed: () => showClubShareSheet(context, club, fans: fans, next: events.isEmpty ? null : events.first),
+          ),
+        ],
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(56),
           child: Padding(
@@ -149,6 +168,20 @@ class ClubDetailScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(0, 16, 0, 32),
         children: [
+          if (club.hasAnnouncement)
+            _Pad(child: Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+              decoration: BoxDecoration(color: FanZoneColors.night, borderRadius: BorderRadius.circular(22)),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Le mot du club', style: fz(fontSize: 12, fontWeight: FontWeight.w700, color: FanZoneColors.hiVis)),
+                  const SizedBox(height: 4),
+                  Text(club.announcement!, style: fz(fontSize: 15, color: FanZoneColors.cream, height: 1.45)),
+                ],
+              ),
+            )),
           _Pad(child: StickerBlock(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -161,19 +194,55 @@ class ClubDetailScreen extends StatelessWidget {
                   spacing: 8,
                   runSpacing: 6,
                   children: [
-                    StickerPill('${state.followersOf(club)} fans', color: club.color),
-                    StickerPill('${club.homeVenue}', color: FanZoneColors.dark),
+                    StickerPill('$fans fans', color: club.color),
+                    if (club.homeVenue.isNotEmpty) StickerPill(club.homeVenue, color: FanZoneColors.dark),
+                    if (manages) const StickerPill('Tu tiens cette page', color: FanZoneColors.success),
                   ],
                 ),
                 const SizedBox(height: 12),
                 _FollowButton(club: club, following: following),
+                if (club.links.isNotEmpty) ...[
+                  const SizedBox(height: 14),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final e in club.links.entries)
+                        _LinkChip(
+                          label: ClubLink.byKey(e.key)?.label ?? e.key,
+                          icon: _iconFor(e.key),
+                          onTap: () => _openLink(context, e.value),
+                        ),
+                    ],
+                  ),
+                ],
               ],
             ),
           )),
+          const SizedBox(height: 12),
+          _Pad(child: manages
+              ? StickerButton(
+                  label: 'Espace club',
+                  color: FanZoneColors.ink,
+                  outlined: true,
+                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ClubAdminScreen(clubId: club.id))),
+                )
+              : pending
+                  ? Text(
+                      'Ta demande pour tenir cette page est en cours de vérification.',
+                      textAlign: TextAlign.center,
+                      style: fz(fontSize: 13, color: FanZoneColors.cement),
+                    )
+                  : Center(
+                      child: TextButton(
+                        onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ClubClaimScreen(clubId: club.id))),
+                        child: Text('Tu fais partie du club ? C\'est mon club', style: fz(fontSize: 14, fontWeight: FontWeight.w700, color: FanZoneColors.ink)),
+                      ),
+                    )),
           const SizedBox(height: 18),
-          _Pad(child: StickerLabel('Prochains events (${events.length})')),
+          _Pad(child: StickerLabel('Prochains matchs (${events.length})')),
           if (events.isEmpty)
-            const EmptyHint(emoji: '', text: 'Pas d\'événement annoncé. Suis le club pour être alerté dès qu\'il en publie un.'),
+            const EmptyHint(emoji: '', text: 'Pas de match annoncé. Suis le club pour être alerté dès qu\'il en publie un.'),
           ...events.map((e) => EventCard(
                 event: e,
                 onTap: () => Navigator.push(
@@ -201,7 +270,10 @@ class ClubDetailScreen extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(c.name, style: fz(fontSize: 14, fontWeight: FontWeight.w700, color: c.joined ? c.color : FanZoneColors.dark)),
-                            Text('${c.members} membres', style: fz(fontSize: 13, fontWeight: FontWeight.w500, color: FanZoneColors.textLight)),
+                            Text(
+                              c.id == club.officialCollectifId ? '${c.members} membres, collectif officiel du club' : '${c.members} membres',
+                              style: fz(fontSize: 13, fontWeight: FontWeight.w500, color: FanZoneColors.textLight),
+                            ),
                           ],
                         ),
                       ),
@@ -211,6 +283,52 @@ class ClubDetailScreen extends StatelessWidget {
                 ),
               ))),
         ],
+      ),
+    );
+  }
+
+  IconData _iconFor(String key) {
+    switch (key) {
+      case 'instagram':
+        return Icons.camera_alt_rounded;
+      case 'facebook':
+        return Icons.facebook_rounded;
+      case 'tiktok':
+        return Icons.music_note_rounded;
+      case 'tickets':
+        return Icons.confirmation_number_rounded;
+      case 'join':
+        return Icons.how_to_reg_rounded;
+      default:
+        return Icons.language_rounded;
+    }
+  }
+}
+
+class _LinkChip extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final VoidCallback onTap;
+  const _LinkChip({required this.label, required this.icon, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Pressable(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: FanZoneColors.wall,
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 16, color: FanZoneColors.ink),
+            const SizedBox(width: 6),
+            Text(label, style: fz(fontSize: 13, fontWeight: FontWeight.w700, color: FanZoneColors.ink)),
+          ],
+        ),
       ),
     );
   }

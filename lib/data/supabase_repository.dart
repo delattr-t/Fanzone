@@ -114,6 +114,8 @@ class SupabaseRepository extends FanZoneRepository {
       _db.from('club_follows').select('club_id, user_id'),
       _db.from('chant_votes').select('chant_id, user_id'),
       uid == null ? Future.value(<Map<String, dynamic>>[]) : _db.from('messages').select().order('created_at'),
+      uid == null ? Future.value(<Map<String, dynamic>>[]) : _db.from('club_managers').select('club_id').eq('user_id', uid),
+      uid == null ? Future.value(<Map<String, dynamic>>[]) : _db.from('club_claims').select().eq('user_id', uid).order('created_at'),
     ]);
 
     final clubsRows = _rows(results[0]);
@@ -125,6 +127,16 @@ class SupabaseRepository extends FanZoneRepository {
     final follows = _rows(results[6]);
     final votes = _rows(results[7]);
     final msgRows = _rows(results[8]);
+    final managed = _rows(results[9]).map((r) => r['club_id'] as String).toSet();
+    final claims = <String, ClubClaim>{};
+    for (final r in _rows(results[10])) {
+      claims[r['club_id'] as String] = ClubClaim(
+        clubId: r['club_id'] as String,
+        roleInClub: r['role_in_club'] as String? ?? '',
+        proof: r['proof'] as String? ?? '',
+        status: r['status'] as String? ?? 'pending',
+      );
+    }
 
     // Compteurs hors utilisateur courant + ensembles de l'utilisateur.
     final joinedEvents = <int>{};
@@ -189,6 +201,12 @@ class SupabaseRepository extends FanZoneRepository {
               description: r['description'] as String? ?? '',
               followersBase: ((r['followers_base'] as num?)?.toInt() ?? 0) + (followCount[r['id']] ?? 0),
               homeVenue: r['home_venue'] as String? ?? '',
+              links: Map<String, String>.from(
+                  ((r['links'] as Map?) ?? const {}).map((k, v) => MapEntry(k.toString(), v?.toString() ?? ''))
+                    ..removeWhere((_, v) => v.isEmpty)),
+              announcement: r['announcement'] as String?,
+              contactEmail: r['contact_email'] as String?,
+              officialCollectifId: r['official_collectif_id'] as String?,
             ))
         .toList();
 
@@ -247,6 +265,7 @@ class SupabaseRepository extends FanZoneRepository {
         soundForbidden: List<String>.from(r['sound_forbidden'] as List? ?? const []),
         collectifIds: List<String>.from(r['collectif_ids'] as List? ?? const []),
         createdBy: r['created_by'] as String? ?? '',
+        verified: r['verified'] as bool? ?? false,
       );
     }).toList();
 
@@ -281,6 +300,8 @@ class SupabaseRepository extends FanZoneRepository {
       followedClubIds: followed,
       votedChantIds: voted,
       myRoles: myRoles,
+      managedClubIds: managed,
+      myClaims: claims,
     );
   }
 
@@ -408,6 +429,45 @@ class SupabaseRepository extends FanZoneRepository {
         .select('id')
         .single();
     return draft.copyWith(id: (row['id'] as num).toInt(), supporters: 0, createdBy: uid);
+  }
+
+  @override
+  Future<void> updateClub(Club club) async {
+    _requireUid();
+    await _db.from('clubs').update({
+      'description': club.description,
+      'home_venue': club.homeVenue,
+      'links': club.links,
+      'announcement': club.announcement,
+      'contact_email': club.contactEmail,
+      'official_collectif_id': club.officialCollectifId,
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    }).eq('id', club.id);
+  }
+
+  @override
+  Future<ClubClaim> submitClubClaim(String clubId, {required String roleInClub, required String proof, String? message}) async {
+    final uid = _requireUid();
+    await _db.from('club_claims').insert({
+      'club_id': clubId,
+      'user_id': uid,
+      'role_in_club': roleInClub,
+      'proof': proof,
+      'message': message,
+    });
+    return ClubClaim(clubId: clubId, roleInClub: roleInClub, proof: proof, status: 'pending');
+  }
+
+  @override
+  Future<void> setEventVerified(int eventId, bool verified) async {
+    _requireUid();
+    await _db.from('events').update({'verified': verified}).eq('id', eventId);
+  }
+
+  @override
+  Future<void> deleteEvent(int eventId) async {
+    _requireUid();
+    await _db.from('events').delete().eq('id', eventId);
   }
 
   @override

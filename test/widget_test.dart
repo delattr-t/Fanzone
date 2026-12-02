@@ -1,6 +1,7 @@
 import 'package:fanzone/data/local_repository.dart';
 import 'package:fanzone/data/local_store.dart';
 import 'package:fanzone/models/account.dart';
+import 'package:fanzone/models/club.dart';
 import 'package:fanzone/models/event.dart';
 import 'package:fanzone/screens/create_event_screen.dart';
 import 'package:fanzone/state/app_state.dart';
@@ -149,5 +150,58 @@ void main() {
     expect(await state.deleteAccount(), isNull);
     expect(state.user, isNull);
     expect(state.joinedEventIds, isEmpty);
+  });
+
+  test('liens de club : propres, et le lien de partage ouvre la page du club', () {
+    final club = sampleClubs.first;
+    expect(cleanClubLinks({'instagram': 'instagram.com/asmenil', 'website': '  ', 'tiktok': 'pas un lien'}),
+        {'instagram': 'https://instagram.com/asmenil'});
+    expect(clubIdFromUri(Uri.parse(clubLink(club))), club.id);
+    expect(clubIdFromUri(Uri.parse('https://exemple.fr/#/match/3')), isNull);
+    expect(shareClubUrl(club, service: 'https://fz.example'), 'https://fz.example/c/${club.id}');
+    expect(clubInvite(club, fans: 12), contains(shareClubUrl(club)));
+  });
+
+  test('page de club : demande, modification, validation d\'un match proposé', () async {
+    final store = _MemoryStore();
+    final state = _state(store);
+    await state.load();
+    await state.signIn('Thibaut');
+    final club = state.clubs.first;
+    expect(state.managesClub(club.id), isFalse);
+    expect(await state.saveClub(club.copyWith(description: 'x')), isNotNull);
+
+    expect(await state.claimClub(club.id, roleInClub: 'P', proof: 'contact@club.fr'), isNotNull);
+    expect(await state.claimClub(club.id, roleInClub: 'Présidente', proof: 'contact@club.fr'), isNull);
+    expect(state.managesClub(club.id), isTrue);
+
+    expect(await state.saveClub(club.copyWith(contactEmail: 'pas-un-email')), isNotNull);
+    expect(
+      await state.saveClub(club.copyWith(
+        announcement: '  Derby samedi  ',
+        links: {'instagram': 'instagram.com/club', 'facebook': ''},
+        contactEmail: 'contact@club.fr',
+      )),
+      isNull,
+    );
+    final saved = state.clubById(club.id)!;
+    expect(saved.announcement, 'Derby samedi');
+    expect(saved.links, {'instagram': 'https://instagram.com/club'});
+
+    final draft = buildSampleEvents().first;
+    final ev = await state.createEvent(draft.copyWith(id: 0));
+    expect(ev.verified, isFalse);
+    await state.setEventVerified(ev.id, true);
+    expect(state.eventById(ev.id)!.verified, isTrue);
+    expect(state.proposedEventsOf(ev.clubId).any((e) => e.id == ev.id), isFalse);
+
+    final again = _state(store);
+    await again.load();
+    expect(again.managesClub(club.id), isTrue);
+    expect(again.clubById(club.id)!.announcement, 'Derby samedi');
+    expect(again.eventById(ev.id)!.verified, isTrue);
+
+    await again.removeEvent(ev.id);
+    expect(again.eventById(ev.id), isNull);
   });
 }

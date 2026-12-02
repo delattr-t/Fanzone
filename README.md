@@ -40,7 +40,8 @@ flutter test
 - 📣 **Organiser un match** en 4 étapes (qui joue, quand et où, l'ambiance, et après), avec l'aperçu de la carte en direct
 - 🔗 **Partager un match** par WhatsApp, SMS, Facebook, X ou lien copié : le lien ouvre directement la fiche du match
 - 📸 **Story** : l'app génère l'affiche du match en format story (1080x1920) à publier sur Instagram ou Snapchat
-- 🏅 **Clubs** : suivre un club → alerte à chaque nouvel event
+- 🏅 **Clubs** : page de club (annonce, présentation, réseaux, matchs, collectifs, partage), suivre un club → alerte à chaque nouvel event
+- 🧑‍💼 **Espace club** : « C'est mon club » pour prendre la main sur sa page, publier et valider les matchs, voir ses chiffres
 - 🎊 **Collectifs** : chat des membres, chants (proposer, voter, podium), rôles dans la tribune
 - 🔔 **Alertes** : nouveaux events, rappel la veille
 - 👤 **Profil** : mes events, mes collectifs et rôles, mes clubs

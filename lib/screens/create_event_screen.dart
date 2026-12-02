@@ -43,7 +43,9 @@ DateTime _day(DateTime d) => DateTime(d.year, d.month, d.day);
 /// Organiser un match : quatre étapes, et la carte que verront les fans se
 /// construit en direct en haut de l'écran.
 class CreateEventScreen extends StatefulWidget {
-  const CreateEventScreen({super.key});
+  /// Club pré-sélectionné (depuis l'espace club).
+  final String? initialClubId;
+  const CreateEventScreen({super.key, this.initialClubId});
 
   @override
   State<CreateEventScreen> createState() => _CreateEventScreenState();
@@ -151,6 +153,16 @@ class _CreateEventScreenState extends State<CreateEventScreen> {
     if (club == null) return fallback;
     final existing = state.eventsForClub(club.id);
     return existing.isEmpty ? fallback : pick(existing.first) + 0.002;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final id = widget.initialClubId;
+    if (_club == null && id != null) {
+      final c = AppScope.read(context).clubById(id);
+      if (c != null) _selectClub(c);
+    }
   }
 
   void _selectClub(Club c) => setState(() {

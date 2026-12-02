@@ -55,3 +55,37 @@ export function supportersLine(m) {
 export function appLink(id) {
   return `${APP_URL}#/match/${id}`;
 }
+
+export function clubAppLink(id) {
+  return `${APP_URL}#/club/${id}`;
+}
+
+export async function fetchClub(id) {
+  if (!/^[A-Za-z0-9_-]{1,40}$/.test(String(id))) return null;
+  const today = new Date().toISOString().slice(0, 10);
+  const url = `${SUPABASE_URL}/rest/v1/clubs?id=eq.${id}&select=id,name,short_name,sport,city,color,description,home_venue,followers_base,announcement,club_follows(count),events(id,match,date,time,venue)&events.date=gte.${today}&events.order=date.asc&events.limit=1`;
+  const res = await fetch(url, { headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` } });
+  if (!res.ok) return null;
+  const c = (await res.json())[0];
+  if (!c) return null;
+  const follows = Array.isArray(c.club_follows) && c.club_follows[0] ? c.club_follows[0].count : 0;
+  const next = Array.isArray(c.events) && c.events[0] ? c.events[0] : null;
+  return {
+    id: c.id,
+    name: c.name,
+    shortName: c.short_name,
+    sport: c.sport,
+    city: c.city || '',
+    color: argbToHex(c.color),
+    description: c.description || '',
+    venue: c.home_venue || '',
+    announcement: c.announcement || '',
+    fans: (c.followers_base || 0) + (follows || 0),
+    next,
+  };
+}
+
+export function fansLine(c) {
+  if (c.fans <= 0) return 'Les premiers fans donnent le ton.';
+  return c.fans === 1 ? '1 fan sur FanZone.' : `${c.fans} fans sur FanZone.`;
+}
