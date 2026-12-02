@@ -1,5 +1,3 @@
-/// Règles des comptes : pseudo, email, et messages d'erreur lisibles.
-
 /// Un pseudo : 3 à 20 caractères, minuscules, chiffres, point ou tiret bas.
 /// Même règle que la contrainte `profiles_username_format` dans Supabase.
 final _usernamePattern = RegExp(r'^[a-z0-9_.]{3,20}$');
