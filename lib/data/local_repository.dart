@@ -23,6 +23,10 @@ class LocalRepository extends FanZoneRepository {
   final Map<String, String> _roles = {};
   final List<ChatMessage> _userMessages = [];
   final List<Chant> _userChants = [];
+  final Set<String> _managedClubs = {};
+  final Map<String, Map<String, dynamic>> _clubEdits = {};
+  final Set<int> _verifiedEvents = {};
+  final Set<int> _deletedEvents = {};
   bool _loaded = false;
 
   String _newId(String prefix) =>
@@ -50,6 +54,11 @@ class LocalRepository extends FanZoneRepository {
     for (final c in (data['userChants'] as List? ?? const [])) {
       if (c is Map<String, dynamic>) _userChants.add(Chant.fromJson(c));
     }
+    _managedClubs.addAll(List<String>.from(data['managedClubIds'] as List? ?? const []));
+    final edits = data['clubEdits'];
+    if (edits is Map) edits.forEach((k, v) => _clubEdits[k.toString()] = Map<String, dynamic>.from(v as Map));
+    _verifiedEvents.addAll(List<num>.from(data['verifiedEventIds'] as List? ?? const []).map((n) => n.toInt()));
+    _deletedEvents.addAll(List<num>.from(data['deletedEventIds'] as List? ?? const []).map((n) => n.toInt()));
   }
 
   Future<void> _save() => _store.save({
@@ -62,6 +71,10 @@ class LocalRepository extends FanZoneRepository {
         'myRoles': _roles,
         'userMessages': _userMessages.map((m) => m.toJson()).toList(),
         'userChants': _userChants.map((c) => c.toJson()).toList(),
+        'managedClubIds': _managedClubs.toList(),
+        'clubEdits': _clubEdits,
+        'verifiedEventIds': _verifiedEvents.toList(),
+        'deletedEventIds': _deletedEvents.toList(),
       });
 
   @override
@@ -141,6 +154,10 @@ class LocalRepository extends FanZoneRepository {
     _roles.clear();
     _userMessages.clear();
     _userChants.clear();
+    _managedClubs.clear();
+    _clubEdits.clear();
+    _verifiedEvents.clear();
+    _deletedEvents.clear();
     await _save();
   }
 
@@ -149,10 +166,13 @@ class LocalRepository extends FanZoneRepository {
     await _ensureLoaded();
     // Copies : AppState mutera les compteurs (supporters, votes) des objets
     // qu'il reçoit, et ces mutations ne doivent pas être persistées ici.
-    final events = [...buildSampleEvents(), ..._createdEvents.map((e) => e.copyWith())];
+    final events = [...buildSampleEvents(), ..._createdEvents.map((e) => e.copyWith())]
+        .where((e) => !_deletedEvents.contains(e.id))
+        .map((e) => _verifiedEvents.contains(e.id) ? e.copyWith(verified: true) : e)
+        .toList();
     return DataSnapshot(
       user: _user,
-      clubs: List.of(sampleClubs),
+      clubs: sampleClubs.map(_withEdits).toList(),
       collectifs: buildSampleCollectifs(),
       events: events,
       chants: [...buildSampleChants(), ..._userChants.map((c) => Chant.fromJson(c.toJson()))],
@@ -162,6 +182,20 @@ class LocalRepository extends FanZoneRepository {
       followedClubIds: {..._followedClubs},
       votedChantIds: {..._votedChants},
       myRoles: {..._roles},
+      managedClubIds: {..._managedClubs},
+    );
+  }
+
+  Club _withEdits(Club c) {
+    final e = _clubEdits[c.id];
+    if (e == null) return c;
+    return c.copyWith(
+      description: e['description'] as String?,
+      homeVenue: e['homeVenue'] as String?,
+      links: (e['links'] as Map?)?.map((k, v) => MapEntry(k.toString(), v.toString())),
+      announcement: e['announcement'] as String?,
+      contactEmail: e['contactEmail'] as String?,
+      officialCollectifId: e['officialCollectifId'] as String?,
     );
   }
 
@@ -243,5 +277,39 @@ class LocalRepository extends FanZoneRepository {
     _createdEvents.add(ev);
     await _save();
     return ev.copyWith();
+  }
+
+  @override
+  Future<void> updateClub(Club club) async {
+    _clubEdits[club.id] = {
+      'description': club.description,
+      'homeVenue': club.homeVenue,
+      'links': club.links,
+      'announcement': club.announcement,
+      'contactEmail': club.contactEmail,
+      'officialCollectifId': club.officialCollectifId,
+    };
+    await _save();
+  }
+
+  /// En mode local, la demande est acceptée tout de suite : on peut essayer l'espace club.
+  @override
+  Future<ClubClaim> submitClubClaim(String clubId, {required String roleInClub, required String proof, String? message}) async {
+    _managedClubs.add(clubId);
+    await _save();
+    return ClubClaim(clubId: clubId, roleInClub: roleInClub, proof: proof, status: 'accepted');
+  }
+
+  @override
+  Future<void> setEventVerified(int eventId, bool verified) async {
+    verified ? _verifiedEvents.add(eventId) : _verifiedEvents.remove(eventId);
+    await _save();
+  }
+
+  @override
+  Future<void> deleteEvent(int eventId) async {
+    _deletedEvents.add(eventId);
+    _createdEvents.removeWhere((e) => e.id == eventId);
+    await _save();
   }
 }

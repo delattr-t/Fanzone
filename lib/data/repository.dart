@@ -17,6 +17,12 @@ class DataSnapshot {
   final Set<String> votedChantIds;
   final Map<String, String> myRoles;
 
+  /// Clubs dont l'utilisateur est responsable.
+  final Set<String> managedClubIds;
+
+  /// Demandes « C'est mon club » de l'utilisateur, par club.
+  final Map<String, ClubClaim> myClaims;
+
   const DataSnapshot({
     required this.user,
     required this.clubs,
@@ -29,6 +35,8 @@ class DataSnapshot {
     required this.followedClubIds,
     required this.votedChantIds,
     required this.myRoles,
+    this.managedClubIds = const {},
+    this.myClaims = const {},
   });
 }
 
@@ -69,6 +77,16 @@ abstract class FanZoneRepository {
   Future<Chant> proposeChant(Chant draft);
   Future<void> setVote(String chantId, bool voted);
   Future<FanZoneEvent> createEvent(FanZoneEvent draft);
+
+  /// Page de club : présentation, lieu, liens, annonce, contact (responsables seulement).
+  Future<void> updateClub(Club club);
+
+  /// Dépose une demande de prise en main du club, vérifiée à la main.
+  Future<ClubClaim> submitClubClaim(String clubId, {required String roleInClub, required String proof, String? message});
+
+  /// Valide ou retire un match de son club (responsables seulement).
+  Future<void> setEventVerified(int eventId, bool verified);
+  Future<void> deleteEvent(int eventId);
 
   /// Flux temps réel des messages d'un salon, ou `null` si non supporté.
   Stream<List<ChatMessage>>? watchChannel(String channel) => null;

@@ -41,6 +41,9 @@ class FanZoneEvent {
   // '' = événement de démo ; sinon id de l'utilisateur créateur
   final String createdBy;
 
+  /// Publié ou validé par un responsable du club.
+  final bool verified;
+
   FanZoneEvent({
     required this.id,
     required this.clubId,
@@ -72,11 +75,12 @@ class FanZoneEvent {
     this.soundForbidden = const [],
     this.collectifIds = const [],
     this.createdBy = '',
+    this.verified = false,
   });
 
   bool get hasAfter => afterBar != null && afterBar!.trim().isNotEmpty;
 
-  FanZoneEvent copyWith({int? id, int? supporters, bool? joined, String? createdBy, Color? color, Color? bgColor}) {
+  FanZoneEvent copyWith({int? id, int? supporters, bool? joined, String? createdBy, Color? color, Color? bgColor, bool? verified}) {
     return FanZoneEvent(
       id: id ?? this.id,
       clubId: clubId,
@@ -108,6 +112,7 @@ class FanZoneEvent {
       soundForbidden: soundForbidden,
       collectifIds: collectifIds,
       createdBy: createdBy ?? this.createdBy,
+      verified: verified ?? this.verified,
     );
   }
 

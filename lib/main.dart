@@ -10,6 +10,7 @@ import 'data/local_store.dart';
 import 'data/repository.dart';
 import 'data/supabase_repository.dart';
 import 'screens/agenda_screen.dart';
+import 'screens/clubs_screen.dart';
 import 'screens/collectifs_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
@@ -36,6 +37,7 @@ void main() async {
     repo = LocalRepository(LocalStore());
   }
   _pendingMatchId = matchIdFromUri(Uri.base);
+  _pendingClubId = clubIdFromUri(Uri.base);
   fanZoneType.value = await _initialTypography();
   await loadTypography(fanZoneType.value);
   final state = AppState(repo);
@@ -45,6 +47,9 @@ void main() async {
 
 /// Match demandé par un lien partagé (`#/match/<id>`), ouvert une fois l'app prête.
 int? _pendingMatchId;
+
+/// Club demandé par un lien partagé (`#/club/<id>`).
+String? _pendingClubId;
 
 Future<FanZoneType> _initialTypography() async {
   final fromUrl = Uri.base.queryParameters['typo'];
@@ -145,6 +150,16 @@ class _MainShellState extends State<MainShell> {
   }
 
   void _openPendingMatch() {
+    final clubId = _pendingClubId;
+    if (clubId != null && mounted) {
+      _pendingClubId = null;
+      if (AppScope.read(context).clubById(clubId) == null) {
+        showFanToast(context, 'Ce club n\'est pas encore sur FanZone.');
+      } else {
+        Navigator.push(context, MaterialPageRoute(builder: (_) => ClubDetailScreen(clubId: clubId)));
+      }
+      return;
+    }
     final id = _pendingMatchId;
     if (id == null || !mounted) return;
     _pendingMatchId = null;

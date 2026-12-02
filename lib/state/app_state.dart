@@ -41,6 +41,8 @@ class AppState extends ChangeNotifier {
   final Set<String> followedClubIds = {};
   final Map<String, String> myRoles = {}; // collectifId -> roleId
   final Set<String> votedChantIds = {};
+  final Set<String> managedClubIds = {};
+  final Map<String, ClubClaim> myClaims = {};
 
   bool get isLoggedIn => user != null;
   String get userName => user?.name ?? 'Fan';
@@ -86,6 +88,12 @@ class AppState extends ChangeNotifier {
     myRoles
       ..clear()
       ..addAll(s.myRoles);
+    managedClubIds
+      ..clear()
+      ..addAll(s.managedClubIds);
+    myClaims
+      ..clear()
+      ..addAll(s.myClaims);
     _eventApplied.clear();
     _colApplied.clear();
     _voteApplied.clear();
@@ -208,6 +216,8 @@ class AppState extends ChangeNotifier {
     followedClubIds.clear();
     myRoles.clear();
     votedChantIds.clear();
+    managedClubIds.clear();
+    myClaims.clear();
     _eventApplied.clear();
     _colApplied.clear();
     _voteApplied.clear();
@@ -395,6 +405,87 @@ class AppState extends ChangeNotifier {
       followedClubIds.remove(clubId);
     }
     await _commit(() => _repo.setClubFollowed(clubId, follow));
+  }
+
+  // ── Pages de club ────────────────────────────────────────────
+
+  bool managesClub(String clubId) => managedClubIds.contains(clubId);
+
+  /// Demande « C'est mon club » en attente pour ce club.
+  bool hasPendingClaim(String clubId) => myClaims[clubId]?.status == 'pending';
+
+  /// Clubs dont l'utilisateur est responsable.
+  List<Club> get managedClubs => clubs.where((c) => managesClub(c.id)).toList();
+
+  /// Supporters annoncés sur les prochains matchs du club.
+  int announcedSupportersOf(String clubId) =>
+      eventsForClub(clubId).where((e) => !e.isPast).fold(0, (n, e) => n + e.supporters);
+
+  /// Matchs du club que le responsable n'a pas encore validés.
+  List<FanZoneEvent> proposedEventsOf(String clubId) =>
+      eventsForClub(clubId).where((e) => !e.isPast && !e.verified).toList();
+
+  Future<String?> claimClub(String clubId, {required String roleInClub, required String proof, String? message}) async {
+    if (user == null) return 'Aucun profil ouvert.';
+    final role = roleInClub.trim();
+    final proofClean = proof.trim();
+    if (role.length < 2) return 'Dis-nous ton rôle dans le club (président, coach, bénévole…).';
+    if (proofClean.length < 3) return 'Il nous faut un moyen de vérifier : un email du club ou le compte Instagram du club.';
+    try {
+      final claim = await _repo.submitClubClaim(clubId, roleInClub: role, proof: proofClean, message: message?.trim());
+      myClaims[clubId] = claim;
+      if (claim.status == 'accepted') managedClubIds.add(clubId);
+      notifyListeners();
+      return null;
+    } catch (e) {
+      return friendlyAuthError(e);
+    }
+  }
+
+  Future<String?> saveClub(Club draft) async {
+    if (!managesClub(draft.id)) return 'Seul un responsable du club peut modifier sa page.';
+    final clean = draft.copyWith(
+      description: draft.description.trim(),
+      homeVenue: draft.homeVenue.trim(),
+      links: cleanClubLinks(draft.links),
+      announcement: (draft.announcement?.trim().isEmpty ?? true) ? '' : draft.announcement!.trim(),
+      contactEmail: (draft.contactEmail?.trim().isEmpty ?? true) ? '' : draft.contactEmail!.trim(),
+    );
+    if (clean.description.length > 600) return 'La présentation fait 600 caractères au plus.';
+    if ((clean.announcement ?? '').length > 200) return 'L\'annonce fait 200 caractères au plus.';
+    if (clean.contactEmail!.isNotEmpty && !looksLikeEmail(clean.contactEmail!)) return 'L\'email de contact n\'a pas l\'air valide.';
+    final stored = Club(
+      id: clean.id, name: clean.name, shortName: clean.shortName, emoji: clean.emoji, sport: clean.sport,
+      city: clean.city, color: clean.color, bgColor: clean.bgColor, description: clean.description,
+      followersBase: clean.followersBase, homeVenue: clean.homeVenue, links: clean.links,
+      announcement: clean.announcement!.isEmpty ? null : clean.announcement,
+      contactEmail: clean.contactEmail!.isEmpty ? null : clean.contactEmail,
+      officialCollectifId: clean.officialCollectifId,
+    );
+    try {
+      await _repo.updateClub(stored);
+      clubs = clubs.map((c) => c.id == stored.id ? stored : c).toList();
+      notifyListeners();
+      return null;
+    } catch (e) {
+      return friendlyAuthError(e);
+    }
+  }
+
+  Future<void> setEventVerified(int eventId, bool verified) async {
+    final ev = eventById(eventId);
+    if (ev == null || !managesClub(ev.clubId)) return;
+    events = events.map((e) => e.id == eventId ? e.copyWith(verified: verified) : e).toList();
+    _applyMembership();
+    await _commit(() => _repo.setEventVerified(eventId, verified));
+  }
+
+  Future<void> removeEvent(int eventId) async {
+    final ev = eventById(eventId);
+    if (ev == null || !managesClub(ev.clubId)) return;
+    events = events.where((e) => e.id != eventId).toList();
+    joinedEventIds.remove(eventId);
+    await _commit(() => _repo.deleteEvent(eventId));
   }
 
   // ── Collectifs ───────────────────────────────────────────────

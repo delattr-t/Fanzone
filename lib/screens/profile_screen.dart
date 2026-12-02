@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../models/event.dart';
 import '../theme/app_theme.dart';
 import 'account_screen.dart';
+import 'club_admin_screen.dart';
 import '../widgets/scarf.dart';
 import '../widgets/sticker.dart';
 import '../models/collectif.dart';
@@ -34,6 +35,7 @@ class ProfileScreen extends StatelessWidget {
     final joinedCollectifs = collectifs.where((c) => c.joined).toList();
     final state = AppScope.of(context);
     final followedClubs = state.clubs.where((c) => state.isFollowing(c.id)).toList();
+    final managedClubs = state.managedClubs;
     final upcoming = joinedEvents.where((e) {
       try {
         return DateTime.parse(e.date).isAfter(DateTime.now().subtract(const Duration(days: 1)));
@@ -147,6 +149,41 @@ class ProfileScreen extends StatelessWidget {
                 ),
               ),
             ),
+
+          // ── MES ESPACES CLUB ──────────────────────────────────
+          if (managedClubs.isNotEmpty) ...[
+            _SectionHeader(title: 'Mes espaces club', badge: '${managedClubs.length}'),
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Column(
+                  children: managedClubs.map((c) => StickerBlock(
+                    margin: const EdgeInsets.only(bottom: 10),
+                    padding: const EdgeInsets.all(12),
+                    child: Pressable(
+                      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ClubAdminScreen(clubId: c.id))),
+                      child: Row(
+                        children: [
+                          Monogram(name: c.name, color: c.color, size: 40),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(c.name, style: fzDisplay(fontSize: 17)),
+                                Text('Tu tiens la page du club', style: fz(fontSize: 13, color: FanZoneColors.cement)),
+                              ],
+                            ),
+                          ),
+                          const Icon(Icons.chevron_right_rounded, color: FanZoneColors.cement),
+                        ],
+                      ),
+                    ),
+                  )).toList(),
+                ),
+              ),
+            ),
+          ],
 
           // ── COMPTE ────────────────────────────────────────────
           const SliverToBoxAdapter(child: AccountCard()),

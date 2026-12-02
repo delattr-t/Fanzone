@@ -108,6 +108,7 @@ class EventCard extends StatelessWidget {
   String _meta(FanZoneEvent e) {
     final parts = <String>[e.level];
     parts.add(e.free ? 'entrée libre' : '${e.price?.toStringAsFixed(0) ?? '?'} €');
+    if (e.verified) parts.add('publié par le club');
     if (e.isNew) parts.add('nouveau');
     return parts.where((p) => p.isNotEmpty).join(', ');
   }
