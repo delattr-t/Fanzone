@@ -1,5 +1,5 @@
 // Carte d'aperçu 1200x630 décrite en objets (pas de JSX) pour @vercel/og.
-import { frenchWhen, supportersLine } from './match.js';
+import { frenchWhen, supportersLine, fansLine } from './match.js';
 
 const NIGHT = '#2B1A12', CREAM = '#FFF3E0', SUN = '#FFB420', SAND = '#D6BEA8';
 
@@ -47,6 +47,28 @@ export function matchCard(m) {
         h('div', { display: 'flex', width: 420, height: 14, borderRadius: 7, background: 'rgba(255,243,224,0.16)' }, [
           h('div', { display: 'flex', width: Math.round(420 * pct), height: 14, borderRadius: 7, background: SUN }),
         ]),
+      ]),
+      h('div', { display: 'flex', color: CREAM, fontSize: 40, fontWeight: 800 }, 'FanZone'),
+    ]),
+  ]);
+}
+
+export function clubCard(c) {
+  const desc = c.description.length > 150 ? c.description.slice(0, 148) + '…' : c.description;
+  const nextLine = c.next ? `Prochain match : ${c.next.match}, ${frenchWhen(c.next.date, c.next.time)}` : 'Suis le club pour être prévenu de ses matchs.';
+  return h('div', {
+    width: 1200, height: 630, display: 'flex', flexDirection: 'column', background: NIGHT, fontFamily: 'Bricolage',
+  }, [
+    h('div', { display: 'flex', justifyContent: 'center', marginTop: 40 }, [scarf(c.color, c.shortName || c.name, 1100, 110)]),
+    h('div', { display: 'flex', flexDirection: 'column', padding: '34px 80px 0 80px', flex: 1 }, [
+      h('div', { display: 'flex', color: CREAM, fontSize: c.name.length > 24 ? 56 : 68, fontWeight: 800, lineHeight: 1.05, letterSpacing: -1 }, c.name),
+      h('div', { display: 'flex', color: SUN, fontSize: 34, fontWeight: 800, marginTop: 14 }, `${c.sport}, ${c.city}`),
+      h('div', { display: 'flex', color: SAND, fontSize: 28, fontWeight: 500, marginTop: 14, lineHeight: 1.3 }, desc),
+    ]),
+    h('div', { display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', padding: '0 80px 46px 80px' }, [
+      h('div', { display: 'flex', flexDirection: 'column', maxWidth: 900 }, [
+        h('div', { display: 'flex', color: CREAM, fontSize: 28, fontWeight: 500 }, nextLine),
+        h('div', { display: 'flex', color: SUN, fontSize: 28, fontWeight: 800, marginTop: 8 }, fansLine(c)),
       ]),
       h('div', { display: 'flex', color: CREAM, fontSize: 40, fontWeight: 800 }, 'FanZone'),
     ]),
