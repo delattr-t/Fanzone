@@ -1,0 +1,9 @@
+name: probe
+on: { workflow_dispatch: {} }
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          curl -s -m 20 -o /tmp/a -w "FFF %{http_code}\n" "https://api-dofa.fff.fr/api/clubs?clNom=PARIS" ; head -c 200 /tmp/a; echo
+          curl -s -m 20 -o /tmp/b -w "FFBB %{http_code}\n" "https://ffbb-api.desimone.fr/health" ; head -c 200 /tmp/b; echo
